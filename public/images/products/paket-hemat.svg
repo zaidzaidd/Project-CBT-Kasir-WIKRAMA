@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF7ED"/>
+      <stop offset="100%" stop-color="#FED7AA"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="220" fill="url(#bg)"/>
+  <ellipse cx="160" cy="170" rx="95" ry="18" fill="#FDBA74" opacity="0.5"/>
+  <!-- Combo Drink Cup -->
+  <path d="M182 76 L232 76 L224 156 L190 156 Z" fill="#FFFFFF"/>
+  <rect x="178" y="68" width="58" height="10" rx="5" fill="#F97316"/>
+  <path d="M214 42 L208 76" stroke="#EA580C" stroke-width="5" stroke-linecap="round"/>
+  <!-- Snack Box -->
+  <rect x="84" y="102" width="96" height="60" rx="12" fill="#EA580C"/>
+  <rect x="84" y="102" width="96" height="20" rx="8" fill="#FB923C"/>
+  <!-- Donut peek -->
+  <ellipse cx="132" cy="96" rx="28" ry="14" fill="#78350F"/>
+  <ellipse cx="132" cy="96" rx="9" ry="4" fill="#FFF7ED"/>
+</svg>

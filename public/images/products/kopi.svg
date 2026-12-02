@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F5F5F4"/>
+      <stop offset="100%" stop-color="#E7E5E4"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="220" fill="url(#bg)"/>
+  <ellipse cx="160" cy="168" rx="74" ry="16" fill="#D6D3D1"/>
+  <ellipse cx="160" cy="162" rx="68" ry="14" fill="#FFFFFF"/>
+  <!-- Cup handle -->
+  <path d="M204 102 C232 102 232 138 202 138" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round"/>
+  <!-- Cup body -->
+  <path d="M114 86 L206 86 L194 156 C192 162 128 162 126 156 Z" fill="#FFFFFF"/>
+  <!-- Coffee surface -->
+  <ellipse cx="160" cy="86" rx="46" ry="13" fill="#78350F"/>
+  <ellipse cx="160" cy="86" rx="40" ry="10" fill="#92400E"/>
+  <!-- Latte art heart -->
+  <path d="M160 91 C150 84 148 77 155 77 C158 77 160 80 160 80 C160 80 162 77 165 77 C172 77 170 84 160 91 Z" fill="#FEF3C7"/>
+  <!-- Steam -->
+  <path d="M142 62 Q135 50 144 38" fill="none" stroke="#A8A29E" stroke-width="3" stroke-linecap="round"/>
+  <path d="M162 58 Q155 44 164 32" fill="none" stroke="#A8A29E" stroke-width="3" stroke-linecap="round"/>
+  <path d="M180 62 Q173 50 182 38" fill="none" stroke="#A8A29E" stroke-width="3" stroke-linecap="round"/>
+</svg>
