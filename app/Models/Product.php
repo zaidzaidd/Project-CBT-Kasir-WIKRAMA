@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Storage;
 class Product extends Model
 {
     /**
-     * @var list<string>
      */
     protected $fillable = [
         'nama_produk',
@@ -21,8 +20,7 @@ class Product extends Model
 
     /**
      * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
+    
      */
     protected function casts(): array
     {

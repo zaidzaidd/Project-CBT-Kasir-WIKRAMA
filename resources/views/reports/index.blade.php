@@ -25,7 +25,7 @@
                     <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                     </svg>
-                    Export CSV
+                    Export Excel
                 </a>
             </div>
 
@@ -126,27 +126,29 @@
                         <thead>
                             <tr class="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                                 <th class="py-3.5 px-5">No</th>
+                                <th class="py-3.5 px-4">Kasir</th>
                                 <th class="py-3.5 px-4">Waktu</th>
                                 <th class="py-3.5 px-4">Nama Produk</th>
                                 <th class="py-3.5 px-4">Kategori</th>
                                 <th class="py-3.5 px-4">Harga</th>
-                                <th class="py-3.5 px-4 text-center">Qty</th>
-                                <th class="py-3.5 px-4">Subtotal</th>
-                                <th class="py-3.5 px-5 text-center">Pembayaran</th>
+                                <th class="py-3.5 px-5 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 text-sm">
                             @forelse ($saleItems as $index => $item)
                                 @php
                                     $method = $item->transaction?->metode_pembayaran ?? 'Cash';
-                                    $badgeClass = match ($method) {
-                                        'QRIS' => 'bg-sky-50 text-sky-700 border-sky-200',
-                                        'Transfer' => 'bg-indigo-50 text-indigo-700 border-indigo-200',
-                                        default => 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                                    };
                                 @endphp
                                 <tr class="hover:bg-slate-50/80 transition">
                                     <td class="py-3.5 px-5 font-semibold text-slate-500 tabular-nums">{{ $index + 1 }}</td>
+                                    <td class="py-3.5 px-4">
+                                        <div class="font-semibold text-slate-700">
+                                            {{ $item->transaction?->kasir_name ?? $item->transaction?->user?->name ?? '-' }}
+                                        </div>
+                                        @if ($item->transaction?->user?->nis)
+                                            <div class="text-[11px] text-slate-400">NIS {{ $item->transaction->user->nis }}</div>
+                                        @endif
+                                    </td>
                                     <td class="py-3.5 px-4 text-slate-600 tabular-nums">
                                         <div>{{ $item->transaction?->created_at?->format('H:i') ?? '-' }}</div>
                                         <div class="text-[11px] text-slate-400">#{{ $item->transaction?->kode_transaksi }}</div>
@@ -154,17 +156,28 @@
                                     <td class="py-3.5 px-4 font-bold text-slate-800">{{ $item->nama_produk }}</td>
                                     <td class="py-3.5 px-4 text-slate-500">{{ $item->kategori }}</td>
                                     <td class="py-3.5 px-4 font-semibold text-slate-700 tabular-nums">Rp {{ number_format((float) $item->harga, 0, ',', '.') }}</td>
-                                    <td class="py-3.5 px-4 text-center font-bold text-slate-800 tabular-nums">{{ $item->qty }}</td>
-                                    <td class="py-3.5 px-4 font-extrabold text-orange-500 tabular-nums">Rp {{ number_format((float) $item->subtotal, 0, ',', '.') }}</td>
                                     <td class="py-3.5 px-5 text-center">
-                                        <span class="inline-flex px-3 py-1 rounded-full border text-xs font-bold {{ $badgeClass }}">
-                                            {{ $method }}
-                                        </span>
+                                        <button type="button"
+                                                onclick="openSaleDetail(this)"
+                                                data-kode="{{ $item->transaction?->kode_transaksi }}"
+                                                data-waktu="{{ $item->transaction?->created_at?->format('d/m/Y H:i') }}"
+                                                data-kasir="{{ $item->transaction?->kasir_name ?? $item->transaction?->user?->name }}"
+                                                data-nis="{{ $item->transaction?->user?->nis }}"
+                                                data-produk="{{ $item->nama_produk }}"
+                                                data-kategori="{{ $item->kategori }}"
+                                                data-harga="{{ (float) $item->harga }}"
+                                                data-qty="{{ (int) $item->qty }}"
+                                                data-subtotal="{{ (float) $item->subtotal }}"
+                                                data-metode="{{ $method }}"
+                                                data-pelanggan="{{ $item->transaction?->kategori_pelanggan }}"
+                                                class="inline-flex px-3 py-2 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold hover:bg-sky-100 transition">
+                                            Detail
+                                        </button>
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="py-14 text-center text-slate-400">
+                                    <td colspan="7" class="py-14 text-center text-slate-400">
                                         <p class="text-sm font-semibold text-slate-500">Belum ada transaksi tercatat pada tanggal ini.</p>
                                     </td>
                                 </tr>
@@ -175,4 +188,127 @@
             </div>
         </div>
     </main>
+
+    <div id="sale-detail-modal"
+         class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/50 p-4"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="sale-detail-title"
+         onclick="closeSaleDetail(event)">
+        <div class="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+                <h2 id="sale-detail-title" class="text-lg font-extrabold text-slate-900">Detail Penjualan</h2>
+                <button type="button"
+                        onclick="closeSaleDetail()"
+                        class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xl leading-none"
+                        aria-label="Tutup">&times;</button>
+            </div>
+
+            <div class="p-6 space-y-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <div class="space-y-3">
+                        <div>
+                            <div class="text-xs font-medium text-slate-400">Kode Transaksi</div>
+                            <div id="detail-kode" class="mt-1 font-bold text-slate-800">-</div>
+                        </div>
+                        <div>
+                            <div class="text-xs font-medium text-slate-400">Waktu</div>
+                            <div id="detail-waktu" class="mt-1 font-semibold text-slate-700">-</div>
+                        </div>
+                        <div>
+                            <div class="text-xs font-medium text-slate-400">Kasir</div>
+                            <div id="detail-kasir" class="mt-1 font-bold text-sky-700">-</div>
+                            <div id="detail-nis" class="text-xs text-slate-400"></div>
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <div class="text-xs font-medium text-slate-400">Nama Produk</div>
+                            <div id="detail-produk" class="mt-1 font-bold text-slate-800">-</div>
+                        </div>
+                        <div>
+                            <div class="text-xs font-medium text-slate-400">Kategori</div>
+                            <div id="detail-kategori" class="mt-1 font-semibold text-slate-700">-</div>
+                        </div>
+                        <div>
+                            <div class="text-xs font-medium text-slate-400">Pelanggan</div>
+                            <div id="detail-pelanggan" class="mt-1 font-semibold text-slate-700">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                        <div>
+                            <div class="text-xs text-slate-400">Harga</div>
+                            <div id="detail-harga" class="mt-1 font-bold text-slate-800">-</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-400">Qty</div>
+                            <div id="detail-qty" class="mt-1 font-bold text-slate-800">-</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-400">Subtotal</div>
+                            <div id="detail-subtotal" class="mt-1 font-extrabold text-emerald-600">-</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-400">Pembayaran</div>
+                            <div id="detail-metode" class="mt-1 font-bold text-slate-800">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end px-6 py-4 border-t border-slate-100">
+                <button type="button"
+                        onclick="closeSaleDetail()"
+                        class="px-4 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-500 hover:bg-slate-50">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function formatRupiah(value) {
+            return 'Rp ' + Number(value || 0).toLocaleString('id-ID');
+        }
+
+        function openSaleDetail(button) {
+            const detail = button.dataset;
+            document.getElementById('detail-kode').textContent = detail.kode || '-';
+            document.getElementById('detail-waktu').textContent = detail.waktu || '-';
+            document.getElementById('detail-kasir').textContent = detail.kasir || '-';
+            document.getElementById('detail-nis').textContent = detail.nis ? 'NIS ' + detail.nis : '';
+            document.getElementById('detail-produk').textContent = detail.produk || '-';
+            document.getElementById('detail-kategori').textContent = detail.kategori || '-';
+            document.getElementById('detail-pelanggan').textContent = detail.pelanggan || '-';
+            document.getElementById('detail-harga').textContent = formatRupiah(detail.harga);
+            document.getElementById('detail-qty').textContent = detail.qty || 0;
+            document.getElementById('detail-subtotal').textContent = formatRupiah(detail.subtotal);
+            document.getElementById('detail-metode').textContent = detail.metode || 'Cash';
+
+            const modal = document.getElementById('sale-detail-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.classList.add('overflow-hidden');
+        }
+
+        function closeSaleDetail(event) {
+            if (event && event.target !== event.currentTarget) {
+                return;
+            }
+
+            const modal = document.getElementById('sale-detail-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.classList.remove('overflow-hidden');
+        }
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                closeSaleDetail();
+            }
+        });
+    </script>
 @endsection

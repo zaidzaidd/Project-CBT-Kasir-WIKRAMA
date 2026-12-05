@@ -32,11 +32,9 @@
                 <!-- Brand -->
                 <div class="px-5 py-6 flex items-center justify-between border-b border-slate-800/80">
                     <a href="{{ route('kasir.index') }}" class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-orange-500 flex items-center justify-center shadow-lg shadow-orange-500/25 shrink-0">
-                            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                            </svg>
-                        </div>
+                        <img src="{{ asset('images/Logo.png') }}"
+                             alt="Logo Wikrama"
+                             class="h-10 w-auto rounded-lg bg-white p-1 object-contain shrink-0">
                         <div>
                             <div class="text-sm font-extrabold tracking-wider uppercase text-white leading-tight">WIKRAMA</div>
                             <div class="text-[11px] text-slate-400 font-medium leading-tight mt-0.5">{{ $settings['nama_sekolah'] ?? 'SMK Wikrama Bogor' }}</div>

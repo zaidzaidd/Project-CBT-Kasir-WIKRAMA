@@ -36,7 +36,7 @@
             </div>
 
             <!-- KPI Summary Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
                     <div class="flex items-center gap-2 text-xs font-semibold text-slate-500">
                         <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
@@ -72,6 +72,20 @@
                     </div>
                     <div class="text-3xl font-extrabold text-orange-500 mt-3 tabular-nums">{{ $lowStockCount }}</div>
                 </div>
+
+                <div class="bg-white rounded-2xl border border-rose-200 p-5 shadow-xs">
+                    <div class="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                        <span class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                            </svg>
+                        </span>
+                        Stok Habis
+                    </div>
+                    <div class="text-3xl font-extrabold text-rose-600 mt-3 tabular-nums">{{ $outOfStockCount }}</div>
+                    <p class="mt-1 text-xs text-slate-500">Produk perlu di-restok</p>
+                </div>
+
             </div>
 
             <!-- Filter Pills & Search -->
@@ -316,6 +330,10 @@
 @if ($canManageProducts)
 @push('scripts')
 <script>
+    @if ($outOfStockCount > 0)
+        window.alert({{ \Illuminate\Support\Js::from($outOfStockCount . ' produk stoknya habis. Segera lakukan restok.') }});
+    @endif
+
     const restockModal = document.getElementById('restock-modal');
     const restockForm = document.getElementById('restock-form');
     const restockInfo = document.getElementById('restock-product-info');

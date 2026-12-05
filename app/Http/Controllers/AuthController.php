@@ -39,10 +39,10 @@ class AuthController extends Controller
             'password.required' => 'Kode sandi wajib diisi.',
         ]);
 
-        $identifier = trim($credentials['username']);
+        $loginIdentifier = trim($credentials['username']);
         $remember = $request->boolean('remember');
 
-        if (Auth::attempt(['nis' => $identifier, 'password' => $credentials['password']], $remember)) {
+        if (Auth::attempt(['nis' => $loginIdentifier, 'password' => $credentials['password']], $remember)) {
             $user = Auth::user();
             if ($user instanceof User && $user->isAdmin()) {
                 Auth::logout();
@@ -89,12 +89,12 @@ class AuthController extends Controller
             'password.required' => 'Kode sandi wajib diisi.',
         ]);
 
-        $identifier = trim($credentials['username']);
+        $loginIdentifier = trim($credentials['username']);
         $remember = $request->boolean('remember');
 
         $authenticated = false;
         foreach (['username', 'email'] as $field) {
-            if (Auth::attempt([$field => $identifier, 'password' => $credentials['password']], $remember)) {
+            if (Auth::attempt([$field => $loginIdentifier, 'password' => $credentials['password']], $remember)) {
                 $authenticated = true;
                 break;
             }
@@ -143,12 +143,11 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'nis' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9\-]+$/', 'unique:users,nis', 'unique:users,username'],
+            'nis' => ['required', 'string', 'max:30', 'unique:users,nis', 'unique:users,username'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ], [
             'name.required' => 'Nama lengkap siswa wajib diisi.',
             'nis.required' => 'NIS sekolah wajib diisi.',
-            'nis.regex' => 'NIS sekolah hanya boleh berisi huruf, angka, atau tanda hubung.',
             'nis.unique' => 'NIS sekolah tersebut sudah terdaftar.',
             'password.required' => 'Kode sandi wajib diisi.',
             'password.min' => 'Kode sandi minimal 6 karakter.',

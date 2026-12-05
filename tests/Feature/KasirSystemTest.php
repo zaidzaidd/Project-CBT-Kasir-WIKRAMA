@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Exports\DailySalesExport;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Maatwebsite\Excel\Excel as BaseExcel;
+use Maatwebsite\Excel\Facades\Excel;
 use Tests\TestCase;
 
 class KasirSystemTest extends TestCase
@@ -44,19 +47,22 @@ class KasirSystemTest extends TestCase
             ->assertOk()
             ->assertDontSee('kasir01')
             ->assertDontSee('kasir123')
-            ->assertSee('NIS Sekolah')
+            ->assertSee('Logo.png')
+            ->assertSee('Masukkan NIS sekolah')
             ->assertSee('Daftar dengan NIS Sekolah');
 
         $this->get(route('admin.login'))
             ->assertOk()
             ->assertSee('Login Khusus Admin')
-            ->assertSee('Username Admin')
+            ->assertSee('Logo.png')
+            ->assertSee('Masukkan username admin')
             ->assertDontSee('NIS Sekolah</label>')
             ->assertDontSee('admin123');
 
         $this->get(route('register'))
             ->assertOk()
-            ->assertSee('NIS Sekolah')
+            ->assertSee('Logo.png')
+            ->assertSee('Masukkan NIS sekolah')
             ->assertSee('Registrasi Akun Siswa')
             ->assertDontSee('kasir01');
     }
@@ -163,7 +169,6 @@ class KasirSystemTest extends TestCase
             'harga' => 5000,
             'stok' => 12,
         ]);
-
         // Student can view Stok Barang (read-only), but cannot add/restock/edit/delete products or open settings
         $this->actingAs($student);
         $this->get(route('products.index'))
@@ -235,6 +240,51 @@ class KasirSystemTest extends TestCase
         $this->assertDatabaseMissing('products', ['id' => $product->id]);
     }
 
+    public function test_stock_page_shows_out_of_stock_count_and_admin_notification(): void
+    {
+        $admin = $this->createAdmin();
+        $student = $this->createStudent();
+
+        Product::query()->create([
+            'nama_produk' => 'Risol Mayo',
+            'kategori' => 'Makanan',
+            'harga' => 5000,
+            'stok' => 0,
+        ]);
+        Product::query()->create([
+            'nama_produk' => 'Teh Botol',
+            'kategori' => 'Minuman',
+            'harga' => 4000,
+            'stok' => 0,
+        ]);
+        Product::query()->create([
+            'nama_produk' => 'Donut',
+            'kategori' => 'Makanan',
+            'harga' => 3500,
+            'stok' => 2,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('Stok Habis')
+            ->assertSee('window.alert(')
+            ->assertSee('2 produk stoknya habis. Segera lakukan restok.');
+
+        $this->actingAs($student)
+            ->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('Stok Habis')
+            ->assertDontSee('window.alert(');
+
+        Product::query()->where('stok', 0)->update(['stok' => 5]);
+
+        $this->actingAs($admin)
+            ->get(route('products.index'))
+            ->assertOk()
+            ->assertDontSee('window.alert(');
+    }
+
     public function test_student_cashier_can_complete_cash_checkout(): void
     {
         $student = $this->createStudent();
@@ -304,7 +354,11 @@ class KasirSystemTest extends TestCase
 
         $this->get(route('laporan.export'))
             ->assertOk()
-            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->assertHeader('content-disposition', 'attachment; filename=Laporan-Penjualan-' . now()->toDateString() . '.xlsx');
+
+        $workbook = Excel::raw(new DailySalesExport(now()->toDateString()), BaseExcel::XLSX);
+        $this->assertStringStartsWith('PK', $workbook);
 
         $this->actingAs($admin);
         $this->post(route('pengaturan.update'), [

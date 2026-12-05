@@ -9,6 +9,9 @@
 <body class="bg-slate-100 py-8 px-4 text-slate-800">
     <div class="max-w-sm mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
         <div class="text-center border-b border-dashed border-slate-300 pb-4">
+            <img src="{{ asset('images/Logo.png') }}"
+                 alt="Logo Wikrama"
+                 class="h-12 w-auto mx-auto mb-2 object-contain">
             <h1 class="text-lg font-extrabold text-slate-900">{{ $settings['nama_toko'] ?? 'Kasir Pemasaran' }}</h1>
             <p class="text-xs text-slate-500">{{ $settings['nama_sekolah'] ?? 'SMK Wikrama Bogor' }}</p>
             <p class="text-[11px] text-slate-400 mt-1">{{ $transaction->created_at->format('d/m/Y H:i') }} • Kasir: {{ $transaction->kasir_name }}</p>

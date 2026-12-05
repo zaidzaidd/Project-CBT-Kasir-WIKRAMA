@@ -25,27 +25,27 @@ class ProductController extends Controller
         $allProducts = Product::query()->get();
         $totalProducts = $allProducts->count();
         $totalStockUnits = (int) $allProducts->sum('stok');
-        $lowStockCount = $allProducts->filter(fn (Product $p): bool => $p->stok > 0 && $p->stok <= $lowThreshold)->count();
-        $outOfStockCount = $allProducts->filter(fn (Product $p): bool => $p->stok <= 0)->count();
+        $lowStockCount = $allProducts->filter(fn (Product $product): bool => $product->stok > 0 && $product->stok <= $lowThreshold)->count();
+        $outOfStockCount = $allProducts->filter(fn (Product $product): bool => $product->stok <= 0)->count();
 
-        $query = Product::query()->latest();
+        $productQuery = Product::query()->latest();
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search): void {
-                $q->where('nama_produk', 'like', "%{$search}%")
+            $productQuery->where(function ($productSearchQuery) use ($search): void {
+                $productSearchQuery->where('nama_produk', 'like', "%{$search}%")
                     ->orWhere('kategori', 'like', "%{$search}%");
             });
         }
 
         if ($statusFilter === 'tersedia') {
-            $query->where('stok', '>', $lowThreshold);
+            $productQuery->where('stok', '>', $lowThreshold);
         } elseif ($statusFilter === 'menipis') {
-            $query->where('stok', '>', 0)->where('stok', '<=', $lowThreshold);
+            $productQuery->where('stok', '>', 0)->where('stok', '<=', $lowThreshold);
         } elseif ($statusFilter === 'habis') {
-            $query->where('stok', '<=', 0);
+            $productQuery->where('stok', '<=', 0);
         }
 
-        $products = $query->get();
+        $products = $productQuery->get();
 
         return view('products.index', [
             'products' => $products,
@@ -128,7 +128,7 @@ class ProductController extends Controller
             'gambar' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
         ]);
 
-        $data = [
+        $productData = [
             'nama_produk' => $validated['nama_produk'],
             'kategori' => $validated['kategori'],
             'harga' => $validated['harga'],
@@ -139,10 +139,10 @@ class ProductController extends Controller
             if ($product->gambar && str_starts_with($product->gambar, 'produk/')) {
                 Storage::disk('public')->delete($product->gambar);
             }
-            $data['gambar'] = $request->file('gambar')->store('produk', 'public');
+            $productData['gambar'] = $request->file('gambar')->store('produk', 'public');
         }
 
-        $product->update($data);
+        $product->update($productData);
 
         return redirect()->route('products.index')->with('success', 'Data produk berhasil diperbarui!');
     }
@@ -160,13 +160,13 @@ class ProductController extends Controller
             'tambah_stok.min' => 'Minimal tambahan stok adalah 1.',
         ]);
 
-        $added = (int) $validated['tambah_stok'];
-        $product->increment('stok', $added);
-        $newStock = $product->fresh()?->stok ?? ($product->stok + $added);
+        $addedStock = (int) $validated['tambah_stok'];
+        $product->increment('stok', $addedStock);
+        $newStock = $product->fresh()?->stok ?? ($product->stok + $addedStock);
 
         return redirect()
             ->route('products.index')
-            ->with('success', "Stok {$product->nama_produk} berhasil ditambah +{$added} (Stok sekarang: {$newStock}).");
+            ->with('success', "Stok {$product->nama_produk} berhasil ditambah +{$addedStock} (Stok sekarang: {$newStock}).");
     }
 
     /**

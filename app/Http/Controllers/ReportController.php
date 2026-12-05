@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\DailySalesExport;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\Transaction;
@@ -9,8 +10,10 @@ use App\Models\TransactionItem;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Excel as BaseExcel;
+use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ReportController extends Controller
 {
@@ -47,50 +50,54 @@ class ReportController extends Controller
             ->count();
 
         $totalItemTerjual = (int) TransactionItem::query()
-            ->whereHas('transaction', function ($query) use ($selectedDate): void {
-                $query->whereDate('created_at', $selectedDate);
+            ->whereHas('transaction', function ($transactionQuery) use ($selectedDate): void {
+                $transactionQuery->whereDate('created_at', $selectedDate);
             })
             ->sum('qty');
 
         $topProduct = TransactionItem::query()
             ->select('nama_produk', DB::raw('SUM(qty) as total_qty'))
-            ->whereHas('transaction', function ($query) use ($selectedDate): void {
-                $query->whereDate('created_at', $selectedDate);
+            ->whereHas('transaction', function ($transactionQuery) use ($selectedDate): void {
+                $transactionQuery->whereDate('created_at', $selectedDate);
             })
             ->groupBy('nama_produk')
             ->orderByDesc('total_qty')
             ->first();
 
-        $itemsQuery = TransactionItem::query()
-            ->with('transaction')
-            ->whereHas('transaction', function ($query) use ($selectedDate): void {
-                $query->whereDate('created_at', $selectedDate);
+        $saleItemsQuery = TransactionItem::query()
+            ->with(['transaction.user'])
+            ->whereHas('transaction', function ($transactionQuery) use ($selectedDate): void {
+                $transactionQuery->whereDate('created_at', $selectedDate);
             });
 
         if ($selectedProduct !== 'all' && $selectedProduct !== '') {
-            $itemsQuery->where('nama_produk', $selectedProduct);
+            $saleItemsQuery->where('nama_produk', $selectedProduct);
         }
 
         if ($search !== '') {
-            $itemsQuery->where(function ($query) use ($search): void {
-                $query->where('nama_produk', 'like', "%{$search}%")
+            $saleItemsQuery->where(function ($saleItemsSearchQuery) use ($search): void {
+                $saleItemsSearchQuery->where('nama_produk', 'like', "%{$search}%")
                     ->orWhere('kategori', 'like', "%{$search}%")
-                    ->orWhereHas('transaction', function ($trxQuery) use ($search): void {
-                        $trxQuery->where('kode_transaksi', 'like', "%{$search}%")
-                            ->orWhere('metode_pembayaran', 'like', "%{$search}%");
+                    ->orWhereHas('transaction', function ($transactionSearchQuery) use ($search): void {
+                        $transactionSearchQuery->where('kode_transaksi', 'like', "%{$search}%")
+                            ->orWhere('metode_pembayaran', 'like', "%{$search}%")
+                            ->orWhere('kasir_name', 'like', "%{$search}%")
+                            ->orWhereHas('user', function ($cashierSearchQuery) use ($search): void {
+                                $cashierSearchQuery->where('name', 'like', "%{$search}%");
+                            });
                     });
             });
         }
 
-        $saleItems = $itemsQuery->latest('id')->get();
+        $saleItems = $saleItemsQuery->latest('id')->get();
 
         $productOptions = Product::query()
             ->orderBy('nama_produk')
             ->pluck('nama_produk')
             ->merge(
                 TransactionItem::query()
-                    ->whereHas('transaction', function ($query) use ($selectedDate): void {
-                        $query->whereDate('created_at', $selectedDate);
+                    ->whereHas('transaction', function ($transactionQuery) use ($selectedDate): void {
+                        $transactionQuery->whereDate('created_at', $selectedDate);
                     })
                     ->pluck('nama_produk')
             )
@@ -115,43 +122,13 @@ class ReportController extends Controller
     }
 
     /**
-     * Export daily sales items as CSV.
+     * Export daily sales items as a formatted Excel workbook.
      */
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request): BinaryFileResponse
     {
         $selectedDate = $request->string('tanggal', now()->toDateString())->toString();
-        $filename = "Laporan-Penjualan-{$selectedDate}.csv";
+        $filename = "Laporan-Penjualan-{$selectedDate}.xlsx";
 
-        $items = TransactionItem::query()
-            ->with('transaction')
-            ->whereHas('transaction', function ($query) use ($selectedDate): void {
-                $query->whereDate('created_at', $selectedDate);
-            })
-            ->latest('id')
-            ->get();
-
-        return response()->streamDownload(function () use ($items): void {
-            $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['No', 'Kode Transaksi', 'Waktu', 'Nama Produk', 'Kategori', 'Harga', 'Qty', 'Subtotal', 'Pembayaran', 'Pelanggan']);
-
-            foreach ($items as $index => $item) {
-                fputcsv($handle, [
-                    $index + 1,
-                    $item->transaction?->kode_transaksi ?? '-',
-                    $item->transaction?->created_at?->format('H:i') ?? '-',
-                    $item->nama_produk,
-                    $item->kategori,
-                    (int) $item->harga,
-                    $item->qty,
-                    (int) $item->subtotal,
-                    $item->transaction?->metode_pembayaran ?? 'Cash',
-                    $item->transaction?->kategori_pelanggan ?? '-',
-                ]);
-            }
-
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
+        return Excel::download(new DailySalesExport($selectedDate), $filename, BaseExcel::XLSX);
     }
 }

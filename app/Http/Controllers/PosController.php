@@ -50,26 +50,26 @@ class PosController extends Controller
         ]);
 
         $product = Product::query()->findOrFail($validated['product_id']);
-        $addQty = (int) ($validated['qty'] ?? 1);
+        $quantityToAdd = (int) ($validated['qty'] ?? 1);
 
         if ($product->stok <= 0) {
             return $this->cartErrorResponse($request, "Stok {$product->nama_produk} sedang habis.");
         }
 
-        $cart = session('pos_cart', []);
-        $currentQty = (int) ($cart[$product->id]['qty'] ?? 0);
-        $nextQty = $currentQty + $addQty;
+        $cartContents = session('pos_cart', []);
+        $currentQuantity = (int) ($cartContents[$product->id]['qty'] ?? 0);
+        $updatedQuantity = $currentQuantity + $quantityToAdd;
 
-        if ($nextQty > $product->stok) {
+        if ($updatedQuantity > $product->stok) {
             return $this->cartErrorResponse($request, "Maksimal stok tersedia untuk {$product->nama_produk} adalah {$product->stok}.");
         }
 
-        $cart[$product->id] = [
+        $cartContents[$product->id] = [
             'product_id' => $product->id,
-            'qty' => $nextQty,
+            'qty' => $updatedQuantity,
         ];
 
-        session(['pos_cart' => $cart]);
+        session(['pos_cart' => $cartContents]);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -94,30 +94,30 @@ class PosController extends Controller
         ]);
 
         $product = Product::query()->findOrFail($validated['product_id']);
-        $cart = session('pos_cart', []);
-        $currentQty = (int) ($cart[$product->id]['qty'] ?? 0);
-        $action = $validated['action'] ?? 'set';
+        $cartContents = session('pos_cart', []);
+        $currentQuantity = (int) ($cartContents[$product->id]['qty'] ?? 0);
+        $cartAction = $validated['action'] ?? 'set';
 
-        $newQty = match ($action) {
-            'increment' => $currentQty + 1,
-            'decrement' => $currentQty - 1,
+        $updatedQuantity = match ($cartAction) {
+            'increment' => $currentQuantity + 1,
+            'decrement' => $currentQuantity - 1,
             'remove' => 0,
-            default => (int) ($validated['qty'] ?? $currentQty),
+            default => (int) ($validated['qty'] ?? $currentQuantity),
         };
 
-        if ($newQty <= 0) {
-            unset($cart[$product->id]);
+        if ($updatedQuantity <= 0) {
+            unset($cartContents[$product->id]);
         } else {
-            if ($newQty > $product->stok) {
+            if ($updatedQuantity > $product->stok) {
                 return $this->cartErrorResponse($request, "Stok {$product->nama_produk} tersisa {$product->stok}.");
             }
-            $cart[$product->id] = [
+            $cartContents[$product->id] = [
                 'product_id' => $product->id,
-                'qty' => $newQty,
+                'qty' => $updatedQuantity,
             ];
         }
 
-        session(['pos_cart' => $cart]);
+        session(['pos_cart' => $cartContents]);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -188,10 +188,11 @@ class PosController extends Controller
 
         $transaction = DB::transaction(function () use ($sessionCart, $validated, $taxPercent): Transaction {
             $subtotal = 0;
-            $lockedLines = [];
+            $cartLines = [];
 
-            foreach ($sessionCart as $productId => $entry) {
-                $qty = max(1, (int) ($entry['qty'] ?? 0));
+            // 1. Kunci produk dan pastikan stok masih cukup.
+            foreach ($sessionCart as $productId => $cartItem) {
+                $quantity = max(1, (int) ($cartItem['qty'] ?? 0));
                 $product = Product::query()->whereKey($productId)->lockForUpdate()->first();
 
                 if (! $product) {
@@ -200,64 +201,65 @@ class PosController extends Controller
                     ]);
                 }
 
-                if ($product->stok < $qty) {
+                if ($product->stok < $quantity) {
                     throw ValidationException::withMessages([
                         'cart' => "Stok produk {$product->nama_produk} tidak mencukupi (tersisa {$product->stok}).",
                     ]);
                 }
 
-                $lineSubtotal = (float) $product->harga * $qty;
+                $lineSubtotal = (float) $product->harga * $quantity;
                 $subtotal += $lineSubtotal;
-                $lockedLines[] = [
+                $cartLines[] = [
                     'product' => $product,
-                    'qty' => $qty,
+                    'qty' => $quantity,
                     'subtotal' => $lineSubtotal,
                 ];
             }
 
-            $pajak = round($subtotal * ($taxPercent / 100));
-            $total = $subtotal + $pajak;
-
-            $uangDiterima = $validated['metode_pembayaran'] === 'Cash'
+            // 2. Hitung pajak, total belanja, dan kembalian.
+            $tax = round($subtotal * ($taxPercent / 100));
+            $total = $subtotal + $tax;
+            $amountReceived = $validated['metode_pembayaran'] === 'Cash'
                 ? (float) $validated['uang_diterima']
                 : $total;
 
-            if ($validated['metode_pembayaran'] === 'Cash' && $uangDiterima < $total) {
+            if ($validated['metode_pembayaran'] === 'Cash' && $amountReceived < $total) {
                 throw ValidationException::withMessages([
                     'uang_diterima' => 'Uang diterima kurang dari total belanja (Rp ' . number_format($total, 0, ',', '.') . ').',
                 ]);
             }
 
-            $kembalian = max(0, $uangDiterima - $total);
-            $authUser = Auth::user();
-            $user = $authUser instanceof User ? $authUser : null;
+            $change = max(0, $amountReceived - $total);
+            $cashier = Auth::user();
+            $cashierUser = $cashier instanceof User ? $cashier : null;
 
             $todayCount = Transaction::query()
                 ->whereDate('created_at', now()->toDateString())
                 ->lockForUpdate()
                 ->count();
 
-            $kodeTransaksi = sprintf('TRX-%s-%03d', now()->format('Ymd'), $todayCount + 1);
+            $transactionCode = sprintf('TRX-%s-%03d', now()->format('Ymd'), $todayCount + 1);
 
-            while (Transaction::query()->where('kode_transaksi', $kodeTransaksi)->exists()) {
+            while (Transaction::query()->where('kode_transaksi', $transactionCode)->exists()) {
                 $todayCount++;
-                $kodeTransaksi = sprintf('TRX-%s-%03d', now()->format('Ymd'), $todayCount + 1);
+                $transactionCode = sprintf('TRX-%s-%03d', now()->format('Ymd'), $todayCount + 1);
             }
 
+            // 3. Simpan transaksi dan detail produk dalam satu proses.
             $transaction = Transaction::query()->create([
-                'kode_transaksi' => $kodeTransaksi,
-                'user_id' => $user?->id,
-                'kasir_name' => $user?->name ?? 'Kasir 01',
+                'kode_transaksi' => $transactionCode,
+                'user_id' => $cashierUser?->id,
+                'kasir_name' => $cashierUser?->name ?? 'Kasir 01',
                 'metode_pembayaran' => $validated['metode_pembayaran'],
                 'kategori_pelanggan' => $validated['kategori_pelanggan'],
                 'subtotal' => $subtotal,
-                'pajak' => $pajak,
+                'pajak' => $tax,
                 'total' => $total,
-                'uang_diterima' => $uangDiterima,
-                'kembalian' => $kembalian,
+                'uang_diterima' => $amountReceived,
+                'kembalian' => $change,
             ]);
 
-            foreach ($lockedLines as $line) {
+            foreach ($cartLines as $line) {
                 /** @var Product $product */
                 $product = $line['product'];
                 $product->decrement('stok', $line['qty']);
@@ -350,38 +352,38 @@ class PosController extends Controller
             ->get()
             ->keyBy('id');
 
-        $items = [];
+        $cartItems = [];
         $cleanedCart = [];
         $subtotal = 0.0;
         $itemCount = 0;
 
-        foreach ($sessionCart as $productId => $entry) {
+        foreach ($sessionCart as $productId => $cartItem) {
             $product = $products->get((int) $productId);
             if (! $product || $product->stok <= 0) {
                 continue;
             }
 
-            $qty = min((int) ($entry['qty'] ?? 1), $product->stok);
-            if ($qty <= 0) {
+            $quantity = min((int) ($cartItem['qty'] ?? 1), $product->stok);
+            if ($quantity <= 0) {
                 continue;
             }
 
-            $harga = (float) $product->harga;
-            $lineSubtotal = $harga * $qty;
+            $price = (float) $product->harga;
+            $lineSubtotal = $price * $quantity;
             $subtotal += $lineSubtotal;
-            $itemCount += $qty;
+            $itemCount += $quantity;
 
             $cleanedCart[$product->id] = [
                 'product_id' => $product->id,
-                'qty' => $qty,
+                'qty' => $quantity,
             ];
 
-            $items[] = [
+            $cartItems[] = [
                 'product_id' => $product->id,
                 'nama_produk' => $product->nama_produk,
                 'kategori' => $product->kategori,
-                'harga' => $harga,
-                'qty' => $qty,
+                'harga' => $price,
+                'qty' => $quantity,
                 'stok' => $product->stok,
                 'subtotal' => $lineSubtotal,
                 'image_url' => $product->imageUrl(),
@@ -393,15 +395,15 @@ class PosController extends Controller
         }
 
         $taxPercent = max(0, (float) (Setting::getValue('pajak_persen', '0') ?? 0));
-        $pajak = round($subtotal * ($taxPercent / 100));
+        $tax = round($subtotal * ($taxPercent / 100));
 
         return [
-            'items' => $items,
+            'items' => $cartItems,
             'item_count' => $itemCount,
             'subtotal' => $subtotal,
             'pajak_persen' => $taxPercent,
-            'pajak' => $pajak,
-            'total' => $subtotal + $pajak,
+            'pajak' => $tax,
+            'total' => $subtotal + $tax,
         ];
     }
 
