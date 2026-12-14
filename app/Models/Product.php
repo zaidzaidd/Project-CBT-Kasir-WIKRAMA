@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
@@ -11,6 +12,7 @@ class Product extends Model
     /**
      */
     protected $fillable = [
+        'category_id',
         'nama_produk',
         'kategori',
         'harga',
@@ -28,6 +30,30 @@ class Product extends Model
             'harga' => 'decimal:2',
             'stok' => 'integer',
         ];
+    }
+
+    /**
+     * Get the category that owns this product.
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * Get the purchase items for this product.
+     */
+    public function purchaseItems(): HasMany
+    {
+        return $this->hasMany(PurchaseItem::class);
+    }
+
+    /**
+     * Get the stock movements for this product.
+     */
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
     }
 
     /**

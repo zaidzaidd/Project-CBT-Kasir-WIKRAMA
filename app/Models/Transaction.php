@@ -14,6 +14,7 @@ class Transaction extends Model
     protected $fillable = [
         'kode_transaksi',
         'user_id',
+        'customer_id',
         'kasir_name',
         'metode_pembayaran',
         'kategori_pelanggan',
@@ -54,5 +55,13 @@ class Transaction extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Get the customer associated with this transaction.
+     */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 }

@@ -44,6 +44,22 @@ class User extends Authenticatable
     }
 
     /**
+     * Get the purchases recorded by this user.
+     */
+    public function purchases(): HasMany
+    {
+        return $this->hasMany(Purchase::class);
+    }
+
+    /**
+     * Get the stock movements recorded by this user.
+     */
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

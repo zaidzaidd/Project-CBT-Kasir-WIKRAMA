@@ -65,6 +65,9 @@ class DailySalesExport implements FromCollection, WithHeadings, WithStyles, With
     public function styles(Worksheet $sheet): ?array
     {
         $lastRow = $sheet->getHighestRow();
+        $sheet->freezePane('A2');
+        $sheet->setAutoFilter("A1:K{$lastRow}");
+        $sheet->getRowDimension(1)->setRowHeight(24);
 
         return [
             1 => [
